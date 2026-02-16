@@ -79,8 +79,6 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         device = <&glidepoint>;
         input-processors = <&zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)>;
     };
-
-    // TODO: per-key RGB node(s)?
 };
 
 &pro_micro_i2c {
@@ -106,12 +104,9 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         compatible = "cirque,pinnacle";
         reg = <0x2a>;
         status = "okay";
-        //dr-gpios = <&pro_micro 6 (GPIO_ACTIVE_HIGH)>;
         dr-gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>;
         sensitivity = "2x";
         sleep;
-        //no-taps;
-        //rotate-90;
         y-invert;
     };
 };
