@@ -4,11 +4,8 @@ compatible: "zmk,input-processor-swipe-back"
 properties:
   "#input-processor-cells":
     type: int
+    required: true
     const: 2
-
-  input-processor-cells:
-    - param1
-    - param2
 
   bindings:
     type: phandle-array
@@ -21,3 +18,7 @@ properties:
   cooldown-ms:
     type: int
     default: 250
+
+input-processor-cells:
+  - param1
+  - param2
