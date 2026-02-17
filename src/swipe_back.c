@@ -45,17 +45,6 @@ static inline void reset_gesture(struct swipe_back_data *d) {
     d->tracking = false;
 }
 
-static int swipe_back_init(const struct device *dev) {
-    struct swipe_back_data *data = dev->data;
-    data->dx = 0;
-    data->dy = 0;
-    data->start_ms = 0;
-    data->cooldown_until_ms = 0;
-    data->tracking = false;
-    data->last_log_ms = 0;
-    return 0;
-}
-
 static int swipe_back_handle_event(const struct device *dev, struct input_event *event, uint32_t param1,
                                    uint32_t param2, struct zmk_input_processor_state *state) {
     const struct swipe_back_config *cfg = dev->config;
@@ -163,6 +152,7 @@ static int swipe_back_init(const struct device *dev) {
     data->start_ms = 0;
     data->cooldown_until_ms = 0;
     data->tracking = false;
+    data->last_log_ms = 0;
     return 0;
 }
 
