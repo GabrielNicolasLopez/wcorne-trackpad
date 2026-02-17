@@ -28,6 +28,7 @@
     swipe_back: swipe_back {
         compatible = "zmk,input-processor-swipe-back";
         #input-processor-cells = <2>;
+
         bindings = <&mkp MB4>;
         timeout-ms = <120>;
         cooldown-ms = <250>;
