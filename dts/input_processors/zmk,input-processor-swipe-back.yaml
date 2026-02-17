@@ -1,0 +1,20 @@
+description: Detects a left swipe (relative) and invokes a ZMK behavior binding.
+compatible: "zmk,input-processor-swipe-back"
+
+include: ip_two_param.yaml
+
+properties:
+  bindings:
+    type: phandle-array
+    required: true
+    description: Binding invoked on swipe.
+
+  timeout-ms:
+    type: int
+    default: 120
+    description: Idle time after last movement to evaluate swipe.
+
+  cooldown-ms:
+    type: int
+    default: 250
+    description: Minimum time between triggers.
