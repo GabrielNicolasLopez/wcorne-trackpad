@@ -7,11 +7,12 @@
  */
 
 #define DT_DRV_COMPAT zmk_input_processor_swipe_back
+#include <zephyr/sys/util.h>          // ABS()
+#include <zmk/virtual_key_position.h> // ZMK_VIRTUAL_KEY_POSITION_BEHAVIOR_INPUT_PROCESSOR()
 
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/sys/util.h>        // ABS()
 #include <zephyr/input/input.h>
 
 #include <drivers/input_processor.h>
