@@ -4,11 +4,14 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/pointing.h>
+
+#undef RC
 #include <dt-bindings/zmk/matrix_transform.h>
 #include <input/processors.dtsi>
 #include <dt-bindings/zmk/input_transform.h>
-#include <behaviors.dtsi>
-#include <dt-bindings/zmk/pointing.h>
+
 
 #include <layouts/foostan/corne/5column.dtsi>
 #include <layouts/foostan/corne/6column.dtsi>
