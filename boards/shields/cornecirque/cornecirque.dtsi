@@ -4,6 +4,10 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/pointing.h>
+
+#undef RC
 #include <dt-bindings/zmk/matrix_transform.h>
 #include <input/processors.dtsi>
 #include <dt-bindings/zmk/input_transform.h>
@@ -21,6 +25,15 @@
 };
 
 / {
+    swipe_back: swipe_back {
+        compatible = "zmk,input-processor-swipe-back";
+        #input-processor-cells = <2>;
+
+        bindings = <&mkp MB4>;
+        timeout-ms = <500>;
+        cooldown-ms = <250>;
+    };
+    
     chosen {
         zephyr,display = &oled;
         zmk,kscan = &kscan0;
@@ -77,12 +90,16 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         compatible = "zmk,input-listener";
         status = "okay";
         device = <&glidepoint>;
-        input-processors = <&zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)>;
+
+        input-processors = <
+            &zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)
+        >;
 
         scroller {
             layers = <2>;
             input-processors = <
                 &zip_xy_transform (INPUT_TRANSFORM_XY_SWAP | INPUT_TRANSFORM_X_INVERT)
+                &swipe_back 80 40
                 &zip_xy_to_scroll_mapper
                 &zip_scroll_scaler 1 26
             >;
@@ -109,7 +126,7 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         prechargep = <0x22>;
     };
 
-    glidepoint: glidepoint@0 {
+    glidepoint: glidepoint@2a {
         compatible = "cirque,pinnacle";
         reg = <0x2a>;
         status = "okay";

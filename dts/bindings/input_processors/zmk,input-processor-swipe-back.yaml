@@ -1,0 +1,18 @@
+description: Swipe-back gesture input processor (relative motion)
+compatible: "zmk,input-processor-swipe-back"
+
+# Reusa el “contrato” estándar de ZMK para input processors de 2 parámetros
+include: ip_two_param.yaml
+
+properties:
+  bindings:
+    type: phandle-array
+    required: true
+
+  timeout-ms:
+    type: int
+    default: 120
+
+  cooldown-ms:
+    type: int
+    default: 250
