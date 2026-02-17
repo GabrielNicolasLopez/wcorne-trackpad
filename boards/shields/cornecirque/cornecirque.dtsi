@@ -30,7 +30,7 @@
         #input-processor-cells = <2>;
 
         bindings = <&mkp MB4>;
-        timeout-ms = <120>;
+        timeout-ms = <500>;
         cooldown-ms = <250>;
     };
     
