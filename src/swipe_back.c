@@ -35,6 +35,7 @@ struct swipe_back_data {
     int64_t start_ms;
     int64_t cooldown_until_ms;
     bool tracking;
+    int64_t last_log_ms;
 };
 
 static inline void reset_gesture(struct swipe_back_data *d) {
@@ -42,6 +43,17 @@ static inline void reset_gesture(struct swipe_back_data *d) {
     d->dy = 0;
     d->start_ms = 0;
     d->tracking = false;
+}
+
+static int swipe_back_init(const struct device *dev) {
+    struct swipe_back_data *data = dev->data;
+    data->dx = 0;
+    data->dy = 0;
+    data->start_ms = 0;
+    data->cooldown_until_ms = 0;
+    data->tracking = false;
+    data->last_log_ms = 0;
+    return 0;
 }
 
 static int swipe_back_handle_event(const struct device *dev, struct input_event *event, uint32_t param1,
@@ -92,6 +104,18 @@ static int swipe_back_handle_event(const struct device *dev, struct input_event 
         data->dy += (int32_t)event->value;
     }
 
+    if (now - data->last_log_ms > 40) {
+        LOG_DBG("swipe_back code=%s val=%d dx=%d dy=%d",
+                (event->code == INPUT_REL_X) ? "X" : "Y",
+                (int)event->value, (int)data->dx, (int)data->dy);
+        data->last_log_ms = now;
+    }
+
+    if (data->dx <= -threshold_dx) {
+        LOG_DBG("near-fire dx=%d thr=%d dy=%d drift=%d",
+                (int)data->dx, (int)threshold_dx, (int)data->dy, (int)max_ydrift);
+    }
+
     // Condición de swipe-back: hacia la izquierda fuerte, poco drift vertical
     if (data->dx <= -threshold_dx && abs(data->dy) <= max_ydrift) {
         struct zmk_behavior_binding_event behavior_event = {
@@ -101,6 +125,9 @@ static int swipe_back_handle_event(const struct device *dev, struct input_event 
             .source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL,
 #endif
         };
+
+        LOG_INF("SWIPE FIRE dx=%d dy=%d thr=%d drift=%d",
+        data->dx, data->dy, threshold_dx, max_ydrift);
 
         // Tap: press + release
         for (size_t i = 0; i < cfg->size; i++) {
