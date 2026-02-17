@@ -106,7 +106,7 @@ static int swipe_back_handle_event(const struct device *dev, struct input_event 
     }
 
     // Condición de swipe-back: hacia la izquierda fuerte, poco drift vertical
-    if (data->dx <= threshold_dx && abs(data->dy) <= max_ydrift) {
+    if (data->dx >= threshold_dx && abs(data->dy) <= max_ydrift) {
         struct zmk_behavior_binding_event behavior_event = {
             .position = ZMK_VIRTUAL_KEY_POSITION_BEHAVIOR_INPUT_PROCESSOR(state->input_device_index, cfg->index),
             .timestamp = now,
