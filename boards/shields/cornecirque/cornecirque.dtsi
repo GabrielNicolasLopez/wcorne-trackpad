@@ -91,14 +91,9 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         status = "okay";
         device = <&glidepoint>;
 
-        input-processors = <
-            &zip_xy_transform INPUT_TRANSFORM_Y_INVERT
-        >;
-
         scroller {
             layers = <2>;
             input-processors = <
-                &zip_xy_transform INPUT_TRANSFORM_Y_INVERT
                 &swipe_back 80 40
                 &zip_xy_to_scroll_mapper
                 &zip_scroll_scaler 1 26
