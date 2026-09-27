@@ -25,10 +25,14 @@
         ;
 };
 
-&glidepoint  {
+&glidepoint {
     status = "okay";
 };
 
+&glidepoint_split {
+    device = <&glidepoint>;
+};
+
 &glidepoint_listener {
-    status = "okay";
+    status = "disabled";
 };
