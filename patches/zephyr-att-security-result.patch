@@ -1,0 +1,11 @@
+--- a/subsys/bluetooth/host/att.c
++++ b/subsys/bluetooth/host/att.c
+@@ -2490,7 +2490,7 @@
+ 	struct bt_att_error_rsp *rsp;
+ 	uint8_t err;
+ #if defined(CONFIG_BT_ATT_RETRY_ON_SEC_ERR)
+-	uint8_t set_sec_err;
++	int set_sec_err;
+ #endif
+ 
+ 	rsp = (void *)buf->data;

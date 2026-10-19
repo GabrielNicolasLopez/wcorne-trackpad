@@ -6,6 +6,11 @@
 
 #include "cornecirque.dtsi"
 
+// The nice_view shield selects the SPI display. No SSD1306 is fitted.
+&oled {
+    status = "disabled";
+};
+
 &kscan0 {
     col-gpios
         = <&pro_micro 21 GPIO_ACTIVE_HIGH>
