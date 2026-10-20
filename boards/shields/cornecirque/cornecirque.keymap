@@ -74,12 +74,4 @@
     };
 };
 
-/* Mantener el modo especial del Cirque en la capa activada
- * por la tecla de capa de la mitad derecha. En este keymap
- * esa tecla usa &mo 1; además se habilita el scroller también con &mo 2.
- */
-&glidepoint_listener {
-    scroller {
-        layers = <1 2>;
-    };
-};
+

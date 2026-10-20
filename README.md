@@ -72,3 +72,79 @@ retry, leaving subsequent counter queries queued. The local source now uses
 Reapply that patch if a dependency update restores the unsigned declaration.
 This dependency change is outside this keyboard repository and must also be
 applied to any separate build workspace using that affected Zephyr source.
+
+### Circular scroll on MO2
+
+Hold `&mo 2` (left thumb in this keymap) and draw circles anywhere on the
+trackpad: clockwise scrolls down, counterclockwise scrolls up. Release it to
+restore normal pointer motion. MO1 now also uses normal pointer motion; the old
+MO1/MO2 linear scroll and swipe-back chain was replaced, so it cannot trigger
+browser Back or duplicate wheel events during a circle. Layer 2 remains active
+when the existing conditional layer 3 is enabled.
+
+Implementation is local to this module, on the left/central input listener:
+
+- `src/circular_scroll.c/.h`: portable algorithm, no allocation; three-vector
+  moving history, `atan2f`, wrapped signed angular differences, fractional ticks.
+- `src/input_processor_circular_scroll.c`: input processor, atomic layer
+  generation invalidation, paired X/Y processing and button preservation.
+- `dts/bindings/input_processors/zmk,input-processor-circular-scroll.yaml`:
+  settings contract. Values are set on `circular_scroll` in `cornecirque.dtsi`.
+- `CMakeLists.txt`: compile and link the processor/math library on the left only.
+- `cornecirque.keymap`: remove the old MO1/MO2 override; key bindings unchanged.
+
+| Property | Default | Effect |
+| --- | --- | --- |
+| `degrees-per-step` | 15 | One wheel tick per 15 degrees (24/full turn); reduce for more scroll. |
+| `timeout-ms` | 180 | Gap without nonzero motion resets history and fractional ticks. |
+| `report-interval-ms` | 16 | Minimum interval between nonzero scroll reports. |
+
+No acceleration or radius/center estimate is used. Small deltas accumulate;
+angular remainder survives ordinary motion and direction changes. Each report
+carries at most eight ticks, retaining excess until subsequent motion. Idle
+frames do not emit empty reports; button changes still flush immediately.
+The three-vector filter and two-count integration threshold reduce quantization
+noise, at the cost of a few samples of startup/reversal delay. Jumps over 120
+degrees between filtered tangents re-seed tracking rather than emitting a false
+half-turn. There is no diameter restriction, but circles smaller than sensor
+resolution or turns undersampled by the driver cannot be reconstructed reliably.
+The 180 ms reset also means extremely slow gestures with longer gaps start anew.
+With relative reports alone, a straight reversal and a very sparsely sampled
+half-circle are ambiguous; physical tuning is still required.
+
+Driver inspection: the installed ShiniNet Pinnacle driver stays in relative
+mode, emits X with `sync=false` then Y with `sync=true`, and preserves sync across
+the split link. We process once at sync, including zero values on either axis.
+The adapter cancels a pending normal X if MO2 changes between X and Y. It also
+handles a synced single axis; any future driver using different packet ordering
+needs its transition behavior checked. The native `DIS_SCRL` bit is already set;
+any residual native wheel events are suppressed only in MO2. I2C, report interval,
+Bluetooth configuration and driver are unchanged.
+
+The checked-in node has `y-invert` and no `rotate-90` property. Existing orientation
+is preserved. A rigid 90-degree rotation preserves angular sign and is covered
+by tests; a reflection does not. Verify clockwise/down on the physical mounting
+and with the host's natural-scroll setting before judging polarity.
+
+Run automated tests with `python tests/run_tests.py` (GCC on PATH). They compile
+the actual algorithm and adapter, using temporary minimal Zephyr API stubs for
+the latter. Tests cover both directions, in-gesture reversal, small/large circles,
+ellipses, wavy circles, inward/outward spirals, speed proportionality, 90-degree
+rotation, pauses, straight movement, native-wheel suppression, button flushes,
+layer transitions between X/Y, rapid toggles, and normal pointer passthrough.
+They do not simulate BLE scheduling or establish physical feel.
+
+Hardware acceptance checklist (both normal firmware builds must compile):
+1. Outside MO2, verify cursor, taps/click release, and MO1 behavior.
+2. Hold MO2: draw clockwise/counterclockwise circles in multiple surface areas;
+   pointer must stay still and wheel direction must match the intended direction.
+3. Reverse without lifting; test ellipses, irregular loops and changing diameters.
+4. Compare slow/fast turns: same number of turns should cover similar distance,
+   with faster turns completing that distance sooner, subject to application scaling.
+5. Pause below and above 180 ms; after a longer pause, no deferred scroll burst.
+6. Toggle MO2 mid-motion repeatedly, including while clicking and while MO1 is held.
+   Cursor must resume on the next complete normal sample; no stuck clicks.
+7. Verify wireless behavior, sleep/wake and display with both halves on battery.
+
+Build validation does not replace this checklist; firmware has not been flashed
+or physically tested by this change.

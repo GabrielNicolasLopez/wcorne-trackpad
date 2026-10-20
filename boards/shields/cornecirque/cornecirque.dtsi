@@ -25,15 +25,13 @@
 };
 
 / {
-    swipe_back: swipe_back {
-        compatible = "zmk,input-processor-swipe-back";
-        #input-processor-cells = <2>;
-
-        bindings = <&mkp MB4>;
-        timeout-ms = <500>;
-        cooldown-ms = <250>;
+    circular_scroll: circular_scroll {
+        compatible = "zmk,input-processor-circular-scroll";
+        #input-processor-cells = <0>;
+        degrees-per-step = <15>;
+        timeout-ms = <180>;
+        report-interval-ms = <16>;
     };
-    
     chosen {
         zephyr,display = &oled;
         zmk,kscan = &kscan0;
@@ -101,14 +99,7 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         status = "disabled";
         device = <&glidepoint_split>;
 
-        scroller {
-            layers = <2>;
-            input-processors = <
-                &swipe_back 80 40
-                &zip_xy_to_scroll_mapper
-                &zip_scroll_scaler 1 26
-            >;
-        };
+        input-processors = <&circular_scroll>;
     };
 };
 
@@ -141,3 +132,4 @@ RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)  RC(2,6) RC(2,7) RC(2,8) RC(2,9) RC(2,10
         y-invert;
     };
 };
+

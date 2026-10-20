@@ -1,0 +1,16 @@
+description: Relative tangent-angle circular scroll on MO2 (layer 2)
+compatible: "zmk,input-processor-circular-scroll"
+include: ip_zero_param.yaml
+properties:
+  degrees-per-step:
+    type: int
+    default: 15
+    description: Angular rotation per vertical wheel tick (lower is more sensitive).
+  timeout-ms:
+    type: int
+    default: 180
+    description: Motion gap that discards history and fractional scroll.
+  report-interval-ms:
+    type: int
+    default: 16
+    description: Minimum interval between nonzero wheel reports.
