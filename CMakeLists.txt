@@ -9,8 +9,6 @@ zephyr_include_directories(${WEST_TOPDIR}/zmk/app/include)
 message(STATUS "WEST_TOPDIR=${WEST_TOPDIR}")
 
 if(CONFIG_SHIELD_CORNECIRQUE_LEFT)
-  zephyr_library_sources(src/circular_scroll.c src/input_processor_circular_scroll.c)
+  zephyr_library_sources(src/circular_scroll.c src/input_processor_circular_scroll.c src/shift_drag.c)
   zephyr_library_link_libraries(m)
 endif()
-
-

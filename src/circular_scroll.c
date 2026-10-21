@@ -45,8 +45,9 @@ int circular_sample(struct circular_state *s, const struct circular_config *cfg,
     s->remainder += delta;
     if (now - s->last_report < cfg->report_interval_ms) { return 0; }
     int steps = (int)(s->remainder / cfg->radians_per_step);
-    if (steps > 8) { steps = 8; }
-    if (steps < -8) { steps = -8; }
+    int limit = cfg->max_steps ? (int)cfg->max_steps : 8;
+    if (steps > limit) { steps = limit; }
+    if (steps < -limit) { steps = -limit; }
     s->remainder -= steps * cfg->radians_per_step;
     if (steps) { s->last_report = now; }
     /* Pointer coordinates: +Y down => positive tangent rotation is clockwise.

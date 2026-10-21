@@ -1,10 +1,10 @@
-description: Relative tangent-angle circular scroll on MO2 (layer 2)
+description: Relative circular scroll on layer 2 and volume on layer 1
 compatible: "zmk,input-processor-circular-scroll"
 include: ip_zero_param.yaml
 properties:
   degrees-per-step:
     type: int
-    default: 15
+    default: 30
     description: Angular rotation per vertical wheel tick (lower is more sensitive).
   timeout-ms:
     type: int
@@ -14,3 +14,11 @@ properties:
     type: int
     default: 16
     description: Minimum interval between nonzero wheel reports.
+  volume-degrees-per-step:
+    type: int
+    default: 45
+    description: Angular rotation per volume key tap on layer 1.
+  volume-report-interval-ms:
+    type: int
+    default: 80
+    description: Minimum interval between complete volume key taps.

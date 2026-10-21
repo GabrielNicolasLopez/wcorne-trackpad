@@ -6,6 +6,7 @@ struct circular_config {
     float radians_per_step;
     uint32_t timeout_ms;
     uint32_t report_interval_ms;
+    unsigned max_steps; /* Zero retains the default limit of eight. */
 };
 struct circular_state {
     float x[3], y[3], pending_x, pending_y, angle, remainder;

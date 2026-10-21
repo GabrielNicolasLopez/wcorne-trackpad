@@ -1,0 +1,4 @@
+&glidepoint {
+    /delete-property/ secondary-tap-enable;
+    no-secondary-tap;
+};

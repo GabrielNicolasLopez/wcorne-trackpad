@@ -4,21 +4,33 @@
 #include <drivers/input_processor.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/layer_state_changed.h>
+#include <zmk/events/keycode_state_changed.h>
+#include <dt-bindings/zmk/keys.h>
 #include "circular_scroll.h"
+#include "shift_drag.h"
 
-/* Low bit = MO2 active, remaining bits = transition generation. Only the input
- * thread owns gesture state. Layer callbacks invalidate it without a race. */
+/* Low bits hold layer 1/2 activity; upper bits invalidate gesture state.
+ * Layer 2 wins when both are held. Only the input thread owns gesture state. */
 static atomic_t layer_generation;
 static int layer_changed(const zmk_event_t *eh) {
     const struct zmk_layer_state_changed *ev = as_zmk_layer_state_changed(eh);
-    if (ev->layer == 2) {
-        atomic_val_t old = atomic_get(&layer_generation);
-        atomic_set(&layer_generation, ((old + 2) & ~1) | (ev->state ? 1 : 0));
+    if (ev->layer == 1 || ev->layer == 2) {
+        atomic_val_t old, next;
+        atomic_val_t bit = ev->layer == 1 ? 1 : 2;
+        do {
+            old = atomic_get(&layer_generation);
+            next = ((old + 4) & ~3) | (old & 3);
+            next = ev->state ? next | bit : next & ~bit;
+        } while (!atomic_cas(&layer_generation, old, next));
     }
     return ZMK_EV_EVENT_BUBBLE;
 }
 ZMK_LISTENER(circular_layer, layer_changed);
 ZMK_SUBSCRIPTION(circular_layer, zmk_layer_state_changed);
+
+struct circular_device_config {
+    struct circular_config scroll, volume;
+};
 
 struct circular_data {
     struct circular_state gesture;
@@ -31,9 +43,12 @@ static int circular_handle(const struct device *dev, struct input_event *ev,
                            uint32_t p1, uint32_t p2,
                            struct zmk_input_processor_state *state) {
     ARG_UNUSED(p1); ARG_UNUSED(p2); ARG_UNUSED(state);
+    if (shift_drag_track(ev)) { return ZMK_INPUT_PROC_STOP; }
     struct circular_data *d = dev->data;
     atomic_val_t generation = atomic_get(&layer_generation);
-    bool active = generation & 1;
+    bool volume = (generation & 3) == 1;
+    bool active = generation & 3;
+    const struct circular_device_config *cfg = dev->config;
     bool xy = ev->type == INPUT_EV_REL &&
               (ev->code == INPUT_REL_X || ev->code == INPUT_REL_Y);
     if (generation != d->generation) {
@@ -73,11 +88,20 @@ static int circular_handle(const struct device *dev, struct input_event *ev,
         else { d->dy += ev->value; }
     }
     if (!ev->sync) { return ZMK_INPUT_PROC_STOP; }
-    int scroll = circular_sample(&d->gesture, dev->config, d->dx, d->dy, k_uptime_get());
+    int scroll = circular_sample(&d->gesture, volume ? &cfg->volume : &cfg->scroll, d->dx, d->dy, k_uptime_get());
     d->dx = d->dy = 0;
+    if (volume && scroll) {
+        /* One complete consumer-key tap per step; never leave volume held.
+         * The volume config limits emission to one step per interval. */
+        uint32_t key = scroll < 0 ? C_VOLUME_UP : C_VOLUME_DOWN;
+        int64_t now = k_uptime_get();
+        raise_zmk_keycode_state_changed_from_encoded(key, true, now);
+        raise_zmk_keycode_state_changed_from_encoded(key, false, now);
+    }
+    if (volume) { scroll = 0; } /* Volume must never emit wheel or cursor motion. */
     ev->type = INPUT_EV_REL;
     ev->code = INPUT_REL_WHEEL;
-    ev->value = scroll; /* Native wheel is swallowed in MO2, never duplicated. */
+    ev->value = scroll; /* Native wheel is swallowed in gesture modes, never duplicated. */
     bool flush = scroll || d->buttons_pending;
     d->buttons_pending = false;
     return flush ? ZMK_INPUT_PROC_CONTINUE : ZMK_INPUT_PROC_STOP;
@@ -87,13 +111,24 @@ static const struct zmk_input_processor_driver_api circular_api = {
 };
 #define CIRCULAR_INST(n) \
     BUILD_ASSERT(DT_INST_PROP(n, degrees_per_step) > 0); \
+    BUILD_ASSERT(DT_INST_PROP(n, volume_degrees_per_step) > 0); \
     BUILD_ASSERT(DT_INST_PROP(n, timeout_ms) > 0); \
     BUILD_ASSERT(DT_INST_PROP(n, report_interval_ms) > 0); \
+    BUILD_ASSERT(DT_INST_PROP(n, volume_report_interval_ms) > 0); \
     static struct circular_data circular_data_##n; \
-    static const struct circular_config circular_config_##n = { \
-        .radians_per_step = DT_INST_PROP(n, degrees_per_step) * 0.01745329252f, \
-        .timeout_ms = DT_INST_PROP(n, timeout_ms), \
-        .report_interval_ms = DT_INST_PROP(n, report_interval_ms), \
+    static const struct circular_device_config circular_config_##n = { \
+        .scroll = { \
+            .radians_per_step = DT_INST_PROP(n, degrees_per_step) * 0.01745329252f, \
+            .timeout_ms = DT_INST_PROP(n, timeout_ms), \
+            .report_interval_ms = DT_INST_PROP(n, report_interval_ms), \
+            .max_steps = 8, \
+        }, \
+        .volume = { \
+            .radians_per_step = DT_INST_PROP(n, volume_degrees_per_step) * 0.01745329252f, \
+            .timeout_ms = DT_INST_PROP(n, timeout_ms), \
+            .report_interval_ms = DT_INST_PROP(n, volume_report_interval_ms), \
+            .max_steps = 1, \
+        }, \
     }; \
     DEVICE_DT_INST_DEFINE(n, NULL, NULL, &circular_data_##n, &circular_config_##n, \
                           POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &circular_api);

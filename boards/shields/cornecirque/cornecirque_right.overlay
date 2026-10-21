@@ -26,6 +26,7 @@
 };
 
 &glidepoint {
+    secondary-tap-enable;
     status = "okay";
 };
 

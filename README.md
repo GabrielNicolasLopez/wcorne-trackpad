@@ -77,7 +77,8 @@ applied to any separate build workspace using that affected Zephyr source.
 
 Hold `&mo 2` (left thumb in this keymap) and draw circles anywhere on the
 trackpad: clockwise scrolls down, counterclockwise scrolls up. Release it to
-restore normal pointer motion. MO1 now also uses normal pointer motion; the old
+restore normal pointer motion when MO1 is also inactive. MO1 uses circular
+volume control: clockwise raises volume, counterclockwise lowers it. The old
 MO1/MO2 linear scroll and swipe-back chain was replaced, so it cannot trigger
 browser Back or duplicate wheel events during a circle. Layer 2 remains active
 when the existing conditional layer 3 is enabled.
@@ -95,7 +96,9 @@ Implementation is local to this module, on the left/central input listener:
 
 | Property | Default | Effect |
 | --- | --- | --- |
-| `degrees-per-step` | 15 | One wheel tick per 15 degrees (24/full turn); reduce for more scroll. |
+| `degrees-per-step` | 30 | One wheel tick per 30 degrees (12/full turn), half the previous sensitivity. |
+| `volume-degrees-per-step` | 45 | One volume key tap per 45 degrees (8/full turn) on MO1. |
+| `volume-report-interval-ms` | 80 | Minimum interval between volume key taps; one tap per report. |
 | `timeout-ms` | 180 | Gap without nonzero motion resets history and fractional ticks. |
 | `report-interval-ms` | 16 | Minimum interval between nonzero scroll reports. |
 
@@ -118,7 +121,7 @@ the split link. We process once at sync, including zero values on either axis.
 The adapter cancels a pending normal X if MO2 changes between X and Y. It also
 handles a synced single axis; any future driver using different packet ordering
 needs its transition behavior checked. The native `DIS_SCRL` bit is already set;
-any residual native wheel events are suppressed only in MO2. I2C, report interval,
+any residual native wheel events are suppressed in MO1 and MO2. I2C, report interval,
 Bluetooth configuration and driver are unchanged.
 
 The checked-in node has `y-invert` and no `rotate-90` property. Existing orientation
@@ -135,7 +138,8 @@ layer transitions between X/Y, rapid toggles, and normal pointer passthrough.
 They do not simulate BLE scheduling or establish physical feel.
 
 Hardware acceptance checklist (both normal firmware builds must compile):
-1. Outside MO2, verify cursor, taps/click release, and MO1 behavior.
+1. Outside MO1/MO2, verify cursor and taps/click release. In MO1 verify clockwise
+   volume up, counterclockwise volume down, no cursor/scroll, and normal clicks.
 2. Hold MO2: draw clockwise/counterclockwise circles in multiple surface areas;
    pointer must stay still and wheel direction must match the intended direction.
 3. Reverse without lifting; test ellipses, irregular loops and changing diameters.
@@ -148,3 +152,185 @@ Hardware acceptance checklist (both normal firmware builds must compile):
 
 Build validation does not replace this checklist; firmware has not been flashed
 or physically tested by this change.
+
+### Native Secondary Tap (right click)
+
+This branch adds explicit `secondary-tap-enable` to the physical `&glidepoint`
+node in `cornecirque_right.overlay`. Cursor orientation, sensitivity, I2C,
+Bluetooth settings, queues, keymap and circular scroll are unchanged.
+
+The actual dependency is ShiniNet's existing `cirque-input-module`, pinned to
+`16126b7b22363962a9114000a88b6bf6015ade4e`, with local Zephyr 3.5.0 / ZMK v0.3.
+Unlike the proposed upstream-driver premise, this version already enables
+secondary taps when neither `no-taps` nor `no-secondary-tap` is present. Simply
+clearing the disable bit is therefore not proof of a new working corner gesture.
+
+The maintained patch adds the boolean binding and configuration flag. Explicit
+enablement overrides both disable properties so FeedConfig2 (0x05) bits 1 and 2
+remain clear. Without the new property, existing behavior is retained.
+PacketByte0 bit 1 already maps to `INPUT_BTN_1`, which ZMK's input listener maps
+to mouse button index 1 (HID right button); bit 0 maps to `INPUT_BTN_0` (left).
+The existing split transport carries type/code/value/sync to the central.
+
+With explicit enablement, the patch synchronizes each changed button immediately,
+before the existing movement rate limiter can return. This preserves distinct
+press/release reports even without motion. When both native primary and secondary
+bits appear in a packet, secondary takes precedence; no software gesture or
+position recognizer is added. The existing listener and MO2 processor pass these
+synced key events through, so clicks work on every layer including circular scroll.
+
+Enable (the branch default):
+```dts
+&glidepoint {
+    secondary-tap-enable;
+};
+```
+Disable explicitly:
+```dts
+&glidepoint {
+    /delete-property/ secondary-tap-enable;
+    no-secondary-tap;
+};
+```
+Removing only the enable property restores legacy behavior, which already
+allows native secondary taps on this fork. No `data-mode` or
+`primary-tap-enable` property is invented: this driver is already relative.
+
+#### Reproducible builds
+
+`patches/cirque-secondary-tap.patch` changes only the existing driver's binding,
+configuration and button handling. No replacement driver or new module is added.
+`scripts/prepare_secondary_tap.py` applies it to the pinned west dependency before
+compilation, checks the revision, checks hunks, and safely accepts repeat runs.
+It never resets local changes. Downloaded files are modified only by this
+versioned patch mechanism, not manual edits. Run it again after `west update`.
+
+Windows, with the installed local workspace:
+```powershell
+.\scripts\build-secondary-tap.ps1 -Side all
+```
+Other prepared west workspaces:
+```sh
+python3 /path/to/wcorne-trackpad/scripts/prepare_secondary_tap.py /path/to/workspace
+# Then run the usual west build, with this repository as ZMK_EXTRA_MODULES.
+```
+The local reusable GitHub Actions workflow is copied from ZMK v0.3's user build
+workflow with one preparation step after `west update`. The entry workflow calls
+that local copy. The matrix, artifact export and upstream build behavior remain.
+CI has not been run remotely for these uncommitted changes.
+
+#### Validation and remaining hardware checks
+
+Run `python tests/secondary_tap_test.py <workspace>` with GCC on PATH. It compiles
+the actual patched packet/edge block with mock Zephyr input reporting and checks
+all combinations of tap properties, primary/secondary press/release, repeated
+taps, simultaneous bits and legacy behavior. `python tests/run_tests.py` covers
+the circular-scroll regression suite. These are software tests, not BLE tests.
+
+On the physical keyboard, test conventional tap, every corner, press/release,
+rapid repeated taps, motion then tap, and clicks while MO1/MO2/conditional layer 3
+are active. Check Windows context-menu behavior and that no button stays held,
+both over USB and BLE. Compare cursor feel with the previous firmware.
+
+The repository has `y-invert` and does not set `rotate-90`. These settings are
+preserved. Swapping/inverting reported axes cannot be assumed to relocate a
+native gesture region. Neither the physical top-right corner nor a relocation
+mechanism has been verified. Record the full TM040040 suffix, clockwise versus
+counterclockwise mounting, and which corner actually produces right click before
+changing orientation. The CirquePinnacle library's hardware notes also distinguish
+00/30 custom-configuration variants and their secondary-tap availability:
+https://cirquepinnacle.readthedocs.io/en/latest/#model-labeling-scheme
+No guarantee of top-right activation is made without testing this physical unit.
+
+Mounting reported by the user: viewed from above, the flat-cable connector is
+on the left. Use that as the reference when recording the four-corner test;
+the full module suffix and physical secondary-tap sector remain unverified.
+
+For a disabled-build regression, pass
+`-DEXTRA_DTC_OVERLAY_FILE=/absolute/path/to/tests/secondary_disabled.overlay`
+to the right-half build. Restore `-DEXTRA_DTC_OVERLAY_FILE=` afterward. The
+fixture removes explicit enablement and sets the legacy disable property.
+
+Local validation: both nice!nano v2 halves compile; the right half also compiles
+with `tests/secondary_disabled.overlay`. Native-button unit tests, patch
+idempotence and the circular-scroll regression suite pass. Existing dependency
+warnings (including driver printf formatting) were not expanded into unrelated
+changes. No physical tap/Windows BLE acceptance test or remote CI run yet.
+
+### Layer 2 Home/End navigation
+
+On layer 2, the keys immediately left/right of Up send Home and End directly,
+replacing keypad 0 and keypad divide at those positions. Shift is not required.
+Holding Shift with Home/End selects text to the start/end of the line in
+applications that support these shortcuts.
+Other layers retain their bindings; other held modifiers remain effective.
+
+
+### Circular volume and reduced scroll sensitivity
+
+MO2 now uses 30 degrees/tick instead of 15: half the scroll for the same rotation.
+MO1 emits consumer Volume Up/Down taps at 45 degrees/step, at most one complete
+press/release every 80 ms. The host controls the size of a volume step. Cursor
+motion and native wheel are swallowed in both modes; taps still pass through.
+MO2 wins when both layers are active (including the conditional layer 3).
+Changing either layer invalidates angular history and pending movement, so a
+partial scroll gesture cannot become a volume command. Without either layer,
+the pointer works normally. Remaining whole/fractional rotation is retained
+between samples and discarded on timeout or mode change. No acceleration added.
+
+Automated tests verify half sensitivity, both volume directions, one matched
+release per press, the 80 ms limit, cursor/wheel suppression, clicks and mode
+priority. Physical volume behavior still requires testing on the connected host.
+
+### MO0 Shift + trackpad drag
+
+The physical left Shift in the base layer now uses `shift_drag` instead of `kp`.
+Without pointer motion it still sends ordinary left Shift immediately, preserving
+uppercase typing and shortcuts. Hold it before moving the trackpad to start a
+left-button drag. After three net sensor counts of movement, the behavior sends
+Shift release before mouse-down, avoiding Shift+click selection. Motion remains
+relative and unchanged. Lift/reposition the finger as often as needed: the drag
+ends on physical Shift release, even when the trackpad is stationary.
+
+This behavior is exclusive to highest active layer 0. Entering another layer
+releases its mouse-button reference and restores Shift if the key remains held.
+MO1 volume, MO2 scroll and Shift+Home/End retain their behavior. During drag,
+Shift is consumed for typing too. The other layers retain their ordinary Shift
+bindings. This config wires the existing physical left Shift; an external USB
+keyboard's Shift cannot arm the gesture.
+
+A new gesture means at least 180 ms without nonzero relative motion. If the
+finger was moving when Shift was pressed, the behavior waits for that gap before
+arming. A stationary touch cannot be distinguished from no touch in relative
+mode. `MOTION_THRESHOLD` (3 counts) and `MOTION_GAP_MS` (180 ms) are in
+`src/shift_drag.c`. Native taps use ZMK's separate mouse-button reference counts,
+so lifting the finger or a native tap release does not cancel this drag.
+
+`tests/shift_drag_test.c` exercises the production behavior with mocked HID
+reporting: normal Shift, movement threshold, gesture ordering, repositioning,
+release without further input, tap references, layer exclusion and cancellation.
+Run it with `python tests/run_tests.py`. Hardware acceptance: open Windows snipping,
+release any unneeded shortcut modifiers, hold base Shift, select a large rectangle
+using several finger strokes, then release Shift. Also verify normal Shift typing,
+MO1/MO2 gestures and Shift+Home/End. Host/BLE timing still needs physical testing.
+
+### MO0 Shift + tap: middle click
+
+In the base layer, hold the physical left Shift and make a native primary tap
+without starting a drag: this sends a middle-button click (for example, closing
+a browser tab under the pointer). A primary tap without Shift remains a left
+click. Native secondary/right taps keep their existing behavior.
+
+Shift is released in the keyboard report before middle-down and restored after
+middle-up if the key is still held. The button mapping is latched until the
+native release, even if Shift is released/repressed or the layer changes during
+the tap. Motion during that button pulse cannot also start a left drag. Once
+movement has already triggered the three-count drag threshold, native taps do
+not become middle clicks. Small finger jitter may require threshold calibration.
+MO1 volume and MO2 scrolling retain their existing tap behavior.
+
+The portable tests cover these transitions and verify that consumed native left
+button events stop at the input processor. Build/flash the left-half firmware;
+the right-half driver needs no further change from the secondary-tap version.
+On hardware, verify a normal tap, Shift+tap on a disposable browser tab, early
+Shift release, repeated taps, Shift+movement drag, and taps on MO1/MO2.

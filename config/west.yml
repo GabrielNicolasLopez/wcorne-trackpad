@@ -16,7 +16,7 @@ manifest:
 
     - name: cirque-input-module
       remote: ShiniNet
-      revision: main
+      revision: 16126b7b22363962a9114000a88b6bf6015ade4e
 
   self:
     path: config

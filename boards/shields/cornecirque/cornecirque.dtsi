@@ -28,7 +28,9 @@
     circular_scroll: circular_scroll {
         compatible = "zmk,input-processor-circular-scroll";
         #input-processor-cells = <0>;
-        degrees-per-step = <15>;
+        degrees-per-step = <30>;
+        volume-degrees-per-step = <45>;
+        volume-report-interval-ms = <80>;
         timeout-ms = <180>;
         report-interval-ms = <16>;
     };

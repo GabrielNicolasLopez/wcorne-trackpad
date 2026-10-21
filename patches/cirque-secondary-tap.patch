@@ -1,0 +1,67 @@
+--- a/dts/bindings/input/cirque,pinnacle-common.yaml
++++ b/dts/bindings/input/cirque,pinnacle-common.yaml
+@@ -10,6 +10,12 @@
+     type: boolean
+   sleep:
+     type: boolean
++  secondary-tap-enable:
++    type: boolean
++    description: |
++      Explicitly enable primary and secondary native taps in relative mode.
++      Overrides no-taps and no-secondary-tap. When absent, legacy behavior
++      is preserved; use no-secondary-tap to explicitly disable secondary taps.
+   no-secondary-tap:
+     type: boolean
+   no-taps:
+--- a/drivers/input/input_pinnacle.h
++++ b/drivers/input/input_pinnacle.h
+@@ -119,6 +119,7 @@
+     pinnacle_write_t write;
+ 
+     bool rotate_90, sleep_en, no_taps, no_secondary_tap, x_invert, y_invert;
++    bool secondary_tap_enable;
+     bool no_smoothing;
+     enum pinnacle_sensitivity sensitivity;
+     uint8_t x_axis_z_min, y_axis_z_min;
+--- a/drivers/input/input_pinnacle.c
++++ b/drivers/input/input_pinnacle.c
+@@ -266,6 +266,11 @@
+                   (PINNACLE_PACKET0_BTN_PRIM | PINNACLE_PACKET0_BTN_SEC | PINNACLE_PACKET0_BTN_AUX);
+ 
+                   
++    /* Native secondary tap takes precedence if firmware sets both bits.
++     * No software position/gesture recognition is involved. */
++    if (config->secondary_tap_enable && (btn & PINNACLE_PACKET0_BTN_SEC)) {
++        btn &= ~PINNACLE_PACKET0_BTN_PRIM;
++    }
+     static int16_t dx = 0;
+     static int16_t dy = 0;
+     static int16_t dv = 0;
+@@ -291,7 +296,10 @@
+         for (int i = 0; i < 3; i++) {
+             uint8_t btn_val = btn & BIT(i);
+             if (btn_val != (data->btn_cache & BIT(i))) {
+-                input_report_key(dev, INPUT_BTN_0 + i, btn_val ? 1 : 0, false, K_FOREVER);
++                /* Flush each edge before movement throttling can return. This also
++                 * keeps press/release distinct for a stationary quick tap. */
++                input_report_key(dev, INPUT_BTN_0 + i, btn_val ? 1 : 0,
++                                 config->secondary_tap_enable, K_FOREVER);
+             }
+         }
+     }
+@@ -642,12 +650,13 @@
+                                                              SPI_TRANSFER_MSB | SPI_MODE_CPHA,     \
+                                                          0)},                                      \
+                      .seq_read = pinnacle_spi_seq_read, .write = pinnacle_spi_write)),             \
++        .secondary_tap_enable = DT_INST_PROP(n, secondary_tap_enable),                     \
+         .rotate_90 = DT_INST_PROP(n, rotate_90),                                                   \
+         .x_invert = DT_INST_PROP(n, x_invert),                                                     \
+         .y_invert = DT_INST_PROP(n, y_invert),                                                     \
+         .sleep_en = DT_INST_PROP(n, sleep),                                                        \
+-        .no_taps = DT_INST_PROP(n, no_taps),                                                       \
+-        .no_secondary_tap = DT_INST_PROP(n, no_secondary_tap),                                     \
++        .no_taps = DT_INST_PROP(n, no_taps) && !DT_INST_PROP(n, secondary_tap_enable),                                                       \
++        .no_secondary_tap = DT_INST_PROP(n, no_secondary_tap) && !DT_INST_PROP(n, secondary_tap_enable),                                     \
+         .x_axis_z_min = DT_INST_PROP_OR(n, x_axis_z_min, 5),                                       \
+         .y_axis_z_min = DT_INST_PROP_OR(n, y_axis_z_min, 4),                                       \
+         .sensitivity = DT_INST_ENUM_IDX_OR(n, sensitivity, PINNACLE_SENSITIVITY_1X),               \

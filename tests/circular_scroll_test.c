@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define PI 3.14159265358979323846
-static const struct circular_config cfg = {PI / 12, 180, 16};
+static const struct circular_config cfg = {PI / 12, 180, 16, 8};
 static int path(double rx, double ry, double growth, double wobble, int direction, int dt,
                 int rotation) {
     struct circular_state s = {0};
@@ -50,6 +50,15 @@ int main(void) {
     assert(circular_sample(&s,&cfg,-10,0,12000)==0);
     circular_reset(&s);
     for(int i=0;i<1000;i++) assert(circular_sample(&s,&cfg,1,0,13000+i*8)==0);
+    struct circular_state full={0}, half={0};
+    struct circular_config half_cfg=cfg; half_cfg.radians_per_step*=2;
+    int full_ticks=0, half_ticks=0;
+    for(int i=0;i<720;i++) {
+        int dx=round(-10*sin(i*2*PI/180)),dy=round(10*cos(i*2*PI/180));
+        full_ticks+=circular_sample(&full,&cfg,dx,dy,i*8);
+        half_ticks+=circular_sample(&half,&half_cfg,dx,dy,i*8);
+    }
+    assert(abs(full_ticks-2*half_ticks)<=1);
     puts("PASS: directions, reversal, sizes, ellipse, irregular, spirals, speed, rotation, pause, straight line");
 }
 
