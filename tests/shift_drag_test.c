@@ -2,22 +2,24 @@
 #include <stdio.h>
 #include "../src/shift_drag.c"
 static int64_t now=1000;
-static int layer, button_refs, middle_refs, mouse_reports;
+static int layer, button_refs, middle_refs, right_refs, mouse_reports;
 static bool host_shift;
 int64_t k_uptime_get(void) {return now;}
 int zmk_keymap_highest_layer_active(void) {return layer;}
 int raise_zmk_keycode_state_changed_from_encoded(uint32_t key,bool pressed,int64_t time) {
-    (void)time; assert(key==LSHFT); assert(host_shift!=pressed); host_shift=pressed; return 0;
+    (void)time;
+    assert(key==LSHFT); assert(host_shift!=pressed); host_shift=pressed; return 0;
 }
 int zmk_hid_mouse_button_press(int button) {
-    assert(!host_shift);
     if (button==0) {button_refs++;}
-    else {assert(button==2 && !middle_refs); middle_refs++;}
+    else if (button==2) {assert(!host_shift && !middle_refs); middle_refs++;}
+    else {assert(button==1 && !right_refs); right_refs++;}
     return 0;
 }
 int zmk_hid_mouse_button_release(int button) {
     if (button==0) {assert(button_refs>0); button_refs--;}
-    else {assert(button==2 && middle_refs==1 && !host_shift); middle_refs--;}
+    else if (button==2) {assert(middle_refs==1 && !host_shift); middle_refs--;}
+    else {assert(button==1 && right_refs==1); right_refs--;}
     return 0;
 }
 int zmk_endpoints_send_mouse_report(void) {mouse_reports++;return 0;}
@@ -38,6 +40,18 @@ static void change_layer(int target) {
     layer=target; drag_layer_changed(&e);
 }
 int main(void) {
+    change_layer(2); assert(tap(INPUT_BTN_0,true));
+    assert(right_refs==1 && !button_refs);
+    change_layer(0); assert(right_refs==1);
+    assert(tap(INPUT_BTN_0,false)); assert(!right_refs);
+    change_layer(2); assert(tap(INPUT_BTN_0,true));
+    assert(tap(INPUT_BTN_0,true) && right_refs==1);
+    assert(tap(INPUT_BTN_0,false) && !right_refs);
+    change_layer(0); key(true); assert(tap(INPUT_BTN_0,true));
+    assert(middle_refs==1 && !right_refs && !host_shift);
+    assert(tap(INPUT_BTN_0,false)); key(false);
+    assert(!middle_refs);
+    mouse_reports=0;
     key(true); assert(host_shift && !button_refs); key(false);
     assert(!host_shift && mouse_reports==0); /* No trackpad: ordinary Shift. */
     now+=200; key(true); move(INPUT_REL_X,0); assert(host_shift);
@@ -84,7 +98,8 @@ int main(void) {
     assert(tap(INPUT_BTN_0,false)); assert(host_shift && !middle_refs); key(false);
     for (int l=1;l<=3;l++) {
         change_layer(l); key(true);
-        assert(!tap(INPUT_BTN_0,true)); assert(!tap(INPUT_BTN_0,false));
+        assert(tap(INPUT_BTN_0,true)==(l==2));
+        assert(tap(INPUT_BTN_0,false)==(l==2));
         assert(host_shift && !middle_refs); key(false);
     }
     change_layer(0); now+=200; key(true);
@@ -94,5 +109,5 @@ int main(void) {
     assert(!tap(INPUT_BTN_0,true)); assert(!tap(INPUT_BTN_0,false));
     assert(!middle_refs && button_refs==1); key(false);
     assert(!held && !host_shift && !button_refs && !middle_refs && !primary_down);
-    puts("PASS: MO0 Shift drag and middle tap, matched releases, duplicate presses, early Shift release/repress, layer changes, normal/secondary taps and gesture ordering");
+    puts("PASS: MO0 Shift drag and middle tap, layer 2 right tap, matched releases, duplicate presses, layer changes, normal/secondary taps and gesture ordering");
 }

@@ -25,6 +25,7 @@ struct behavior_driver_api {
 };
 #define ZMK_BEHAVIOR_OPAQUE 0
 #define LSHFT 0xe1
+#define TAB 0x2b
 int zmk_hid_mouse_button_press(int button);
 int zmk_hid_mouse_button_release(int button);
 int zmk_endpoints_send_mouse_report(void);
@@ -60,6 +61,8 @@ static inline const struct zmk_layer_state_changed *as_zmk_layer_state_changed(c
 #define ZMK_LISTENER(a,b)
 #define ZMK_SUBSCRIPTION(a,b)
 #define DT_INST_FOREACH_STATUS_OKAY(x)
+#define DT_NODELABEL(x) 0
+#define BEHAVIOR_DT_DEFINE(...)
 #endif
 """
 with tempfile.TemporaryDirectory(prefix="circular-tests-") as tmp:

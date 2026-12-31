@@ -37,6 +37,10 @@ BT_GATT_SERVICE_DEFINE(zz_corne_time_service,
 
 #else
 
+#define TIME_POLL_INTERVAL_MS 60000
+/* Allow two polling intervals plus scheduling/transport margin. */
+#define TIME_FRESHNESS_MS (2 * TIME_POLL_INTERVAL_MS + 5000)
+
 static struct bt_gatt_read_params read_params;
 static struct bt_gatt_discover_params discover_params;
 static atomic_t value_handle;
@@ -62,7 +66,7 @@ static uint8_t time_discovered(struct bt_conn *conn, const struct bt_gatt_attr *
         LOG_WRN("Right active-time characteristic not found");
     }
     atomic_clear(&read_pending);
-    k_work_reschedule(&time_poll, attr ? K_MSEC(100) : K_SECONDS(30));
+    k_work_reschedule(&time_poll, attr ? K_MSEC(100) : K_MSEC(TIME_POLL_INTERVAL_MS));
     return BT_GATT_ITER_STOP;
 }
 
@@ -82,7 +86,7 @@ bool corne_right_active_time(int64_t *total_ms, bool *fresh) {
     k_spinlock_key_t key = k_spin_lock(&remote_lock);
     bool known = received;
     *total_ms = remote_ms;
-    *fresh = received && (k_uptime_get() - received_at < 65000);
+    *fresh = received && (k_uptime_get() - received_at < TIME_FRESHNESS_MS);
     k_spin_unlock(&remote_lock, key);
     return known;
 }
@@ -153,7 +157,7 @@ static void read_from_split(struct bt_conn *conn, void *data) {
 
 static void poll_time(struct k_work *work) {
     LOG_DBG("Polling right active-time");
-    k_work_reschedule(&time_poll, K_SECONDS(30));
+    k_work_reschedule(&time_poll, K_MSEC(TIME_POLL_INTERVAL_MS));
     bt_conn_foreach(BT_CONN_TYPE_LE, read_from_split, NULL);
 }
 

@@ -19,7 +19,7 @@
 #define MOTION_THRESHOLD 3
 static K_MUTEX_DEFINE(drag_lock);
 static bool held, shift_sent, dragging, ready;
-static bool primary_down, middle_tap;
+static bool primary_down, middle_tap, right_tap;
 static int32_t motion_x, motion_y;
 static int64_t last_motion = -MOTION_GAP_MS;
 
@@ -66,7 +66,7 @@ static int shift_released(struct zmk_behavior_binding *binding,
 bool shift_drag_track(struct input_event *ev) {
     if (ev->type == INPUT_EV_KEY && ev->code == INPUT_BTN_0) {
         k_mutex_lock(&drag_lock, K_FOREVER);
-        bool consumed = middle_tap;
+        bool consumed = middle_tap || right_tap;
         if (ev->value) {
             if (!primary_down && held && !dragging &&
                 zmk_keymap_highest_layer_active() == 0) {
@@ -77,6 +77,11 @@ bool shift_drag_track(struct input_event *ev) {
                 zmk_endpoints_send_mouse_report();
                 middle_tap = consumed = true;
                 motion_x = motion_y = 0;
+            } else if (!primary_down && zmk_keymap_highest_layer_active() == 2) {
+                /* Layer 2 taps are right clicks; circular motion remains volume. */
+                zmk_hid_mouse_button_press(1);
+                zmk_endpoints_send_mouse_report();
+                right_tap = consumed = true;
             }
             primary_down = true;
         } else {
@@ -86,6 +91,10 @@ bool shift_drag_track(struct input_event *ev) {
                 zmk_endpoints_send_mouse_report();
                 middle_tap = false;
                 if (held && !dragging) { send_shift(true); }
+            } else if (right_tap) {
+                zmk_hid_mouse_button_release(1);
+                zmk_endpoints_send_mouse_report();
+                right_tap = false;
             }
         }
         k_mutex_unlock(&drag_lock);

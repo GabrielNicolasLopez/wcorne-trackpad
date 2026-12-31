@@ -6,6 +6,11 @@
 
 #include "cornecirque.dtsi"
 
+// No display is fitted on the trackpad half.
+&oled {
+    status = "disabled";
+};
+
 &default_transform {
     col-offset = <6>;
 };
